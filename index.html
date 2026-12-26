@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://ntfy.sh; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://ppng.io; base-uri 'none'; form-action 'none'">
 <title>Chess for Sensus: log in</title>
 <style>
 body { margin: 0; background: #262421; color: #eee; font: 18px/1.5 system-ui, sans-serif; }
@@ -25,8 +25,8 @@ small { color: #b5b1ab; }
 <p><small id="small"></small></p>
 </main>
 <script>
-// The car shows a QR code: this page's address, then # and 65 characters: the challenge (43) and the name of a mailbox (22).
-// Lichess sends the phone back here with a one-time code, and the page puts that into the mailbox, where the car fetches it.
+// The car shows a QR code: this page's address, then # and 65 characters: the challenge (43) and a random name (22).
+// Lichess sends the phone back here with a one-time code, and the page passes it on to the car under that name.
 // The code is worth nothing without the secret that belongs to the challenge, and that never leaves the car.
 (function () {
   var el = function (id) { return document.getElementById(id) }
@@ -45,17 +45,21 @@ small { color: #b5b1ab; }
   } else if (/^[A-Za-z0-9_-]{22}$/.test(box) && (back.get("code") || back.get("error"))) {
     var code = back.get("code"), message = code ? "code " + code : "denied"
     history.replaceState(null, "", here)                 // the code does not stay in the address or the history
-    var send = function () {
+    // ppng.io passes a message straight on to whoever asks for it, and says when it has arrived. Until then: again
+    var send = function (tries) {
       el("again").hidden = true
-      show("One moment", "Telling the car...")
-      fetch("https://ntfy.sh/sensuslichess-" + box + "?firebase=no", { method: "POST", body: message, credentials: "omit" }).then(function (r) {
-        if (!r.ok) throw r.status
+      show("One moment", "Telling the car...", "Keep the login picture open in the car.")
+      fetch("https://ppng.io/sensuslichess-" + box, { method: "POST", headers: { "Content-Type": "text/plain" }, body: message, credentials: "omit" }).then(function (r) { return r.text() }).then(function (t) {
+        if (t.indexOf("received successfully") < 0) throw t
         if (code) show("Done", "The car logs in by itself in a few seconds. You can close this page.")
-        else show("Not logged in", "You did not allow it. To try again, scan the picture in the car once more.")
-      }).catch(function () { show("The car was not reached", "Check your phone's internet connection."); el("again").hidden = false })
+        else show("Not logged in", "You did not allow it. To try again, scan a new picture in the car.")
+      }).catch(function () {
+        if (tries > 0) return setTimeout(function () { send(tries - 1) }, 2000)
+        show("The car was not reached", "Is the login picture still open in the car, and does your phone have internet?"); el("again").hidden = false
+      })
     }
-    el("again").onclick = send
-    send()
+    el("again").onclick = function () { send(20) }
+    send(20)
   } else show("Chess for Sensus", "This page logs the chess app in a Volvo Sensus head unit in to Lichess. In the app, press Log in and scan the picture with your phone.")
 })()
 </script>
