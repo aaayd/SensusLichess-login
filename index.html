@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://ntfy.sh; base-uri 'none'; form-action 'none'">
+<title>Chess for Sensus: log in</title>
+<style>
+body { margin: 0; background: #262421; color: #eee; font: 18px/1.5 system-ui, sans-serif; }
+main { max-width: 26em; margin: 0 auto; padding: 3em 1.4em; }
+h1 { font-size: 1.5em; line-height: 1.25; margin: 0 0 .6em; }
+a.go, button { display: block; width: 100%; box-sizing: border-box; padding: .9em; margin: 1.4em 0; border: 0; border-radius: .6em; background: #629924; color: #fff; font: inherit; font-weight: 600; text-align: center; text-decoration: none; }
+small { color: #b5b1ab; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">Chess for Sensus</h1>
+<p id="text">This page needs JavaScript.</p>
+<a class="go" id="go" hidden>Continue to Lichess</a>
+<button id="again" hidden>Try again</button>
+<p><small id="small"></small></p>
+</main>
+<script>
+// The car shows a QR code: this page's address, then # and 65 characters: the challenge (43) and the name of a mailbox (22).
+// Lichess sends the phone back here with a one-time code, and the page puts that into the mailbox, where the car fetches it.
+// The code is worth nothing without the secret that belongs to the challenge, and that never leaves the car.
+(function () {
+  var el = function (id) { return document.getElementById(id) }
+  var here = location.origin + location.pathname
+  var show = function (title, text, small) { el("title").textContent = title; el("text").textContent = text; el("small").textContent = small || "" }
+  var back = new URLSearchParams(location.search), box = back.get("state") || ""
+  var scan = /^#([A-Za-z0-9_-]{43})([A-Za-z0-9_-]{22})$/.exec(location.hash)
+
+  if (scan) {
+    show("Log in the chess app in your car?", "Lichess will ask you to allow it. The app can then play, send and answer challenges and fetch puzzles with your account.",
+      "Only go on if you have just scanned this from your own car. Your password goes to Lichess only, never to the car or to this page.")
+    el("go").href = "https://lichess.org/oauth?" + new URLSearchParams({
+      response_type: "code", client_id: "SensusLichess", redirect_uri: here, code_challenge_method: "S256", code_challenge: scan[1],
+      scope: "board:play challenge:read challenge:write puzzle:read", state: scan[2] })
+    el("go").hidden = false
+  } else if (/^[A-Za-z0-9_-]{22}$/.test(box) && (back.get("code") || back.get("error"))) {
+    var code = back.get("code"), message = code ? "code " + code : "denied"
+    history.replaceState(null, "", here)                 // the code does not stay in the address or the history
+    var send = function () {
+      el("again").hidden = true
+      show("One moment", "Telling the car...")
+      fetch("https://ntfy.sh/sensuslichess-" + box + "?firebase=no", { method: "POST", body: message, credentials: "omit" }).then(function (r) {
+        if (!r.ok) throw r.status
+        if (code) show("Done", "The car logs in by itself in a few seconds. You can close this page.")
+        else show("Not logged in", "You did not allow it. To try again, scan the picture in the car once more.")
+      }).catch(function () { show("The car was not reached", "Check your phone's internet connection."); el("again").hidden = false })
+    }
+    el("again").onclick = send
+    send()
+  } else show("Chess for Sensus", "This page logs the chess app in a Volvo Sensus head unit in to Lichess. In the app, press Log in and scan the picture with your phone.")
+})()
+</script>
+</body>
+</html>
